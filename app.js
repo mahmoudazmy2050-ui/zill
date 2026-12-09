@@ -211,7 +211,7 @@
   /* ---------- حالة ---------- */
   var estado = {
     i: 0, talla: 'M', rot: 0, rotV: 0, rotObj: 0, tilt: 0, tiltV: 0,
-    arrastrando: false, lastX: 0, lastY: 0, alpha: 1, targetAlpha: 1,
+    arrastrando: false, lastX: 0, lastY: 0, alpha: 1, targetAlpha: 1, mover: false, calma: 0,
     cloth: null, texF: null, texB: null, listo: false, saco: [], ultimo: 0, wind: 1
   };
   var uvArr = null, nrmArr = null, idxArr = null;
@@ -369,7 +369,7 @@
     var dt = Math.min(0.05, estado.ultimo ? t - estado.ultimo : 0.016);
     estado.ultimo = t;
     if (estado.cloth && estado.listo) {
-      if (!reduce) estado.cloth.step(t, estado.wind);
+      if (!reduce && estado.mover) estado.cloth.step(t, estado.wind);
       if (!estado.arrastrando) {
         var obj = Math.round(estado.rot / Math.PI) * Math.PI;
         estado.rotV += (obj - estado.rot) * 7.5 * dt;
@@ -492,6 +492,7 @@
     var cv = $('#stage'), movido = 0;
     cv.addEventListener('pointerdown', function (e) {
       estado.arrastrando = true; estado.lastX = e.clientX; estado.lastY = e.clientY; movido = 0;
+      estado.mover = true; clearTimeout(estado.calma);
       cv.classList.add('arrastra');
       try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     });
@@ -509,6 +510,11 @@
       if (!estado.arrastrando) return;
       estado.arrastrando = false; cv.classList.remove('arrastra');
       if (movido < 8 && estado.cloth) estado.cloth.impulse(0.8, -0.2, layout.clothH * 0.02);
+      clearTimeout(estado.calma);
+      estado.calma = setTimeout(function () {
+        estado.mover = false;
+        if (estado.cloth) { estado.cloth.setSize(layout.clothH); prepararMalla(estado.cloth); }
+      }, 900);
     }
     cv.addEventListener('pointerup', soltar);
     cv.addEventListener('pointercancel', soltar);
