@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ظِلّ — كل قطعة بتتحرك زي القماش الحقيقي</title>
+<meta name="description" content="ظِلّ، براند ملابس مصري. كل قطعة معلّقة في الغرفة، اسحبها بالماوس أو بالصباع تتقلّب وتتحرك زي القماش.">
+<meta name="theme-color" content="#07110d">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="preload" href="assets/jacket-f.webp" as="image">
+</head>
+<body>
+<div id="bg" aria-hidden="true"><img id="bgimg" alt=""></div>
+<canvas id="stage" aria-label="القطعة معلّقة في الغرفة، اسحب لتدويرها"></canvas>
+<div class="luz" aria-hidden="true"></div>
+
+<header class="nav">
+  <button class="menu-b" id="menuBtn" aria-expanded="false" aria-controls="menu">
+    <i aria-hidden="true"></i><span>القائمة</span>
+  </button>
+  <a class="marca" href="#top" aria-label="ظِلّ، الرئيسية">ظِلّ</a>
+  <div class="nav-izq">
+    <a class="nav-l" href="#atelier">الأتيليه</a>
+    <a class="nav-l" href="#contact">تواصل</a>
+    <button class="bolsa" id="bagBtn" aria-label="افتح الحقيبة، 0 قطع">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9.5 8V6.5a2.5 2.5 0 0 1 5 0V8"/></svg>
+      <b id="bagCount">0</b>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="ficha" id="ficha" aria-live="polite">
+    <p class="f-num"><span id="pIdx">01</span><span id="pCat">خارجي</span></p>
+    <h1 class="f-nombre" id="pName">جاكيت بسحّاب</h1>
+    <p class="f-precio"><span id="pPrice">3,200</span><span class="cur">ج.م</span><small>توصيل مجاني</small></p>
+    <p class="f-texto" id="pDesc">كانفاس أسود مغسول، رقبة واقفة، جيوب صدر بسحّاب. اسم ظِلّ على الصدر، والنجمة الكروم على الضهر.</p>
+    <div class="tallas" role="radiogroup" aria-label="المقاس">
+      <div class="tallas-t"><span>المقاس</span><button type="button" id="guiaBtn">دليل المقاسات</button></div>
+      <div class="tallas-fila" id="sizeRow"></div>
+    </div>
+    <button class="agregar" id="addBtn">
+      <svg class="percha" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a2 2 0 0 1 2 2c0 1.1-.9 1.6-1.6 2.1L4 13.2v1.3h16v-1.3l-4.4-2.7"/></svg>
+      <span class="ag-txt">أضف إلى الحقيبة</span>
+      <span class="ag-precio" id="pPrice2">3,200 ج.م</span>
+    </button>
+    <dl class="specs" id="specs">
+      <div><dt>القماش</dt><dd id="sFab">كانفاس قطن ١٠٠٪، ١٢ أونصة</dd></div>
+      <div><dt>القَصّة</dt><dd id="sFit">واسعة، بتقع على الوسط</dd></div>
+      <div><dt>العناية</dt><dd id="sCare">غسيل بارد مقلوب، تنشيف بالتعليق</dd></div>
+    </dl>
+  </section>
+
+  <nav class="carril" aria-label="اختار القطعة">
+    <span class="carril-linea" aria-hidden="true"></span>
+    <button class="cat on" data-i="0" aria-label="خارجي: جاكيت بسحّاب">
+      <span class="circulo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5 5.5 5 4 9.5 6.5 11v9.5h11V11L20 9.5 18.5 5 15 3.5"/><path d="M9 3.5c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M12 6.5v14"/></svg></span>
+      <span class="cat-t">خارجي</span>
+    </button>
+    <button class="cat" data-i="1" aria-label="دنيم: جينز مستقيم">
+      <span class="circulo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.5h8v6l-1.2 11h-2.3L12 11.5l-.5 9H9.2L8 9.5v-6Z"/><path d="M8 8.5h8"/></svg></span>
+      <span class="cat-t">دنيم</span>
+    </button>
+    <button class="cat" data-i="2" aria-label="تيشيرتات: تيشيرت شعار">
+      <span class="circulo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 4 6.5 5.5 11 8 9.8v10.7h8V9.8L18.5 11 20 6.5 15 4c0 1.6-1.3 2.8-3 2.8S9 5.6 9 4Z"/></svg></span>
+      <span class="cat-t">تيشيرتات</span>
+    </button>
+  </nav>
+
+  <p class="pista" id="pista"><span class="flecha" aria-hidden="true">⟵</span> اسحب لتدوير القطعة <span class="flecha" aria-hidden="true">⟶</span></p>
+</main>
+
+<footer class="pie">
+  <a href="#shipping">الشحن</a><a href="#returns">الاسترجاع</a><a href="#privacy">الخصوصية</a><a href="#terms">الشروط</a>
+</footer>
+
+<aside class="bolsa-panel" id="bagPanel" aria-label="حقيبتك" aria-hidden="true">
+  <div class="bp-head">
+    <h2>حقيبتك</h2>
+    <button id="bagClose" aria-label="اقفل الحقيبة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="bp-list" id="bagList"><p class="bp-vacia">الحقيبة فاضية لسه. اختار مقاسك وأضف القطعة.</p></div>
+  <div class="bp-foot">
+    <div class="bp-row"><span>المجموع</span><strong id="bagTotal">0 ج.م</strong></div>
+    <div class="bp-row bp-sub"><span>التوصيل</span><span>مجاني</span></div>
+    <button class="bp-check" id="checkoutBtn">إتمام الشراء <span aria-hidden="true">←</span></button>
+    <p class="bp-nota" id="bpNota" hidden>دي نسخة عرض للتصميم، الدفع مش مفعّل.</p>
+  </div>
+</aside>
+<div class="velo" id="velo" hidden></div>
+
+<div class="menu" id="menu" aria-hidden="true">
+  <div class="menu-top">
+    <span class="menu-marca">ظِلّ</span>
+    <button id="menuClose" aria-label="اقفل القائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <nav class="menu-links">
+    <a href="#top" data-i="1">المجموعة</a>
+    <a href="#atelier" data-i="2">الأتيليه</a>
+    <a href="#lookbook" data-i="3">اللوك بوك</a>
+    <a href="#contact" data-i="4">تواصل</a>
+  </nav>
+  <p class="menu-pie">القاهرة · الإسكندرية — شغل بإيد مصرية</p>
+</div>
+
+<div class="guia" id="guia" aria-hidden="true">
+  <div class="guia-caja" role="dialog" aria-label="دليل المقاسات">
+    <div class="bp-head"><h2>دليل المقاسات</h2><button id="guiaClose" aria-label="اقفل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <table>
+      <thead><tr><th>المقاس</th><th>الصدر (سم)</th><th>الطول (سم)</th></tr></thead>
+      <tbody>
+        <tr><td>XS</td><td>96</td><td>64</td></tr>
+        <tr><td>S</td><td>102</td><td>66</td></tr>
+        <tr><td>M</td><td>108</td><td>68</td></tr>
+        <tr><td>L</td><td>114</td><td>70</td></tr>
+        <tr><td>XL</td><td>120</td><td>72</td></tr>
+      </tbody>
+    </table>
+    <p>القطعة واسعة شوية، لو بتحب القَصّة الضيقة خد مقاس تحت.</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
