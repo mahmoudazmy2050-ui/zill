@@ -178,27 +178,13 @@
         this.pos[ib] -= dx*corr; this.pos[ib+1] -= dy*corr; this.pos[ib+2] -= dz*corr;
       }
     }
-    /* سحب خفيف ناحية وضع التعليق، عشان القماش ميسيحش على المدى الطويل */
-    var base = this.base;
-    if (base) {
-      var nn = nx * ny, z, kk, px, py, pz;
-      for (z = 0; z < nn; z++) {
-        if (this.pin[z]) continue;
-        kk = z * 3;
-        px = (base[kk] - this.pos[kk]) * 0.012;
-        py = (base[kk+1] - this.pos[kk+1]) * 0.012;
-        pz = (base[kk+2] - this.pos[kk+2]) * 0.012;
-        this.pos[kk] += px; this.pos[kk+1] += py; this.pos[kk+2] += pz;
-        this.old[kk] += px; this.old[kk+1] += py; this.old[kk+2] += pz;
-      }
-    }
   };
 
   /* ---------- رسم القماش بـ WebGL ---------- */
   var GL = (function () {
     var cv = $('#stage'), gl = cv.getContext('webgl', { alpha:true, antialias:true, premultipliedAlpha:false });
     if (!gl) return null;
-    var vs = 'attribute vec3 aPos;attribute vec2 aUV;attribute vec3 aNrm;uniform mat3 uRot;uniform vec2 uPivot;uniform vec2 uRes;uniform float uPersp;varying vec2 vUV;varying vec3 vN;void main(){vec3 p=aPos-vec3(uPivot,0.0);vec3 r=uRot*p;float k=uPersp/max(uPersp+r.z,240.0);vec2 sp=uPivot+r.xy*k;gl_Position=vec4(sp.x/uRes.x*2.0-1.0,1.0-sp.y/uRes.y*2.0,clamp(-r.z*0.002,-0.9,0.9),1.0);vN=uRot*aNrm;vUV=aUV;}';
+    var vs = 'attribute vec3 aPos;attribute vec2 aUV;attribute vec3 aNrm;uniform mat3 uRot;uniform vec2 uPivot;uniform vec2 uRes;uniform float uPersp;uniform float uTime;uniform float uSway;uniform float uAlto;varying vec2 vUV;varying vec3 vN;void main(){vec3 p=aPos-vec3(uPivot,0.0);float w=clamp(-p.y/max(uAlto,1.0),0.0,1.0);p.x+=sin(uTime*0.9+w*2.4)*uSway*w;p.z+=cos(uTime*0.7+w*1.7)*uSway*0.55*w;vec3 r=uRot*p;float k=uPersp/max(uPersp+r.z,240.0);vec2 sp=uPivot+r.xy*k;gl_Position=vec4(sp.x/uRes.x*2.0-1.0,1.0-sp.y/uRes.y*2.0,clamp(-r.z*0.002,-0.9,0.9),1.0);vN=uRot*aNrm;vUV=aUV;}';
     var fs = 'precision mediump float;uniform sampler2D uF;uniform sampler2D uB;uniform float uAlpha;varying vec2 vUV;varying vec3 vN;void main(){vec4 tf=texture2D(uF,vUV);vec4 tb=texture2D(uB,vec2(1.0-vUV.x,vUV.y));vec4 tx=gl_FrontFacing?tf:tb;float a=smoothstep(0.42,0.86,tx.a);if(a<0.02)discard;vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 L=normalize(vec3(0.34,-0.80,0.50));float diff=max(dot(n,L),0.0);float ao=0.55+0.45*clamp(n.z,0.0,1.0);float sp=pow(max(dot(reflect(-L,n),vec3(0.0,0.0,1.0)),0.0),24.0);vec3 col=tx.rgb*(0.55+0.95*diff)*ao+sp*0.28*tx.rgb;gl_FragColor=vec4(col,a*uAlpha);}';
     function sh(t, src) { var s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; }
@@ -212,7 +198,10 @@
       rot: gl.getUniformLocation(pr, 'uRot'), pivot: gl.getUniformLocation(pr, 'uPivot'),
       res: gl.getUniformLocation(pr, 'uRes'), persp: gl.getUniformLocation(pr, 'uPersp'),
       f: gl.getUniformLocation(pr, 'uF'), b: gl.getUniformLocation(pr, 'uB'),
-      alpha: gl.getUniformLocation(pr, 'uAlpha')
+      alpha: gl.getUniformLocation(pr, 'uAlpha'),
+      time: gl.getUniformLocation(pr, 'uTime'),
+      sway: gl.getUniformLocation(pr, 'uSway'),
+      alto: gl.getUniformLocation(pr, 'uAlto')
     };
     gl.uniform1f(U.persp, 1500.0);
     gl.uniform1i(U.f, 0); gl.uniform1i(U.b, 1);
@@ -234,7 +223,7 @@
 
   /* ---------- حالة ---------- */
   var estado = {
-    i: 0, talla: null, rot: 0, rotV: 0, rotZ: 0, settle: null, samples: [], simN: 0, rot0: 0, tilt: 0, tiltV: 0,
+    i: 0, talla: null, rot: 0, rotV: 0, rotZ: 0, settle: null, samples: [], relajando: 0, sucio: true, tiempo: 0, rot0: 0, tilt: 0, tiltV: 0,
     arrastrando: false, lastX: 0, lastY: 0, alpha: 1, targetAlpha: 1, mover: false, calma: 0,
     cloth: null, texF: null, texB: null, listo: false, saco: [], ultimo: 0, wind: 1
   };
@@ -285,7 +274,7 @@
       if (GL) {
         estado.texF = GL.tex(f); estado.texB = GL.tex(b);
       }
-      estado.listo = true;
+      estado.listo = true; estado.sucio = true; estado.relajando = 0;
       estado.cloth.impulse(primera ? 0 : 1.6, primera ? 0 : -0.4, layout.clothH * (primera ? 0.02 : 0.05));
       estado.rot = primera ? 0 : (estado.rot > 0 ? 0.35 : -0.35);
       estado.rotV = 0;
@@ -346,10 +335,19 @@
     }
   }
 
+  function relajar(dt) {
+    var cl = estado.cloth;
+    if (!cl || !cl.base) return;
+    var p = cl.pos, b = cl.base, n = cl.n * 3, k = Math.min(1, dt * 6.5), i;
+    for (i = 0; i < n; i++) p[i] += (b[i] - p[i]) * k;
+    cl.old.set(p);
+    if (estado.relajando <= 0) { p.set(b); cl.old.set(b); }
+  }
+
   function dibujar() {
     if (!GL || !estado.listo || !estado.cloth) return;
     var gl = GL.gl, cl = estado.cloth, nx = cl.NX, ny = cl.NY;
-    normales(cl);
+    if (estado.sucio) { normales(cl); estado.sucio = false; }
     gl.viewport(0, 0, GL.cv.width, GL.cv.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -377,6 +375,9 @@
     gl.uniform2f(GL.U.pivot, cl.pos[pin], cl.pos[pin+1]);
     gl.uniform2f(GL.U.res, innerWidth, innerHeight);
     gl.uniform1f(GL.U.alpha, estado.alpha);
+    gl.uniform1f(GL.U.time, estado.tiempo);
+    gl.uniform1f(GL.U.sway, layout.clothH * (layout.isMobile ? 0.009 : 0.012));
+    gl.uniform1f(GL.U.alto, layout.clothH);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, estado.texF);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, estado.texB);
     gl.drawElements(gl.TRIANGLES, idxArr.length, gl.UNSIGNED_SHORT, 0);
@@ -396,11 +397,10 @@
     var dt = Math.min(0.05, estado.ultimo ? t - estado.ultimo : 0.016);
     estado.ultimo = t;
     if (estado.cloth && estado.listo) {
+      estado.tiempo = t;
       if (!reduce) {
-        estado.simN++;
-        if (estado.arrastrando || estado.settle || (estado.simN & 1) === 0) {
-          estado.cloth.step(t, estado.arrastrando ? estado.wind : estado.wind * 0.42);
-        }
+        if (estado.arrastrando) { estado.cloth.step(t, estado.wind); estado.sucio = true; }
+        else if (estado.relajando > 0) { estado.relajando -= dt; relajar(dt); estado.sucio = true; }
       }
       if (!estado.arrastrando) {
         var S = estado.settle;
@@ -685,6 +685,7 @@
         estado.settle = { tipo: 'frenada', t: 0, v: v, dir: dir, from: estado.rot, a: ac, target: M };
         estado.rotV = v;
       }
+      estado.relajando = 0.55;
       if (movido < 8 && estado.cloth) estado.cloth.impulse(0.8, -0.2, layout.clothH * 0.02);
     }
     cv.addEventListener('pointerup', soltar);
@@ -708,6 +709,7 @@
         estado.cloth.aspect = PRODUCTOS[estado.i].aspect;
         estado.cloth.setSize(layout.clothH);
         prepararMalla(estado.cloth);
+        estado.sucio = true; estado.relajando = 0;
       }
     }, 140);
   }
