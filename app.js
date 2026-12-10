@@ -3,27 +3,34 @@
   'use strict';
   var Z = window.ZIMG || {};
 
+  var TALLAS = ['XS','S','M','L','XL'];
+  var TALLAS_JEANS = ['28','30','32','34','36'];
+  var SLUG = ['jacket','jeans','tee'];
+
   var PRODUCTOS = [
     { idx:'01', cat:'خارجي', name:'جاكيت بسحّاب', price:'3,200', cur:'ج.م',
       desc:'كانفاس أسود مغسول، رقبة واقفة، جيوب صدر بسحّاب، والنجمة الكروم على الضهر.',
       fab:'كانفاس قطن ١٠٠٪، ١٢ أونصة', fit:'واسعة، بتقع على الوسط', care:'غسيل بارد مقلوب، تنشيف بالتعليق',
-      front:Z.jacketF, back:Z.jacketB, aspect:1100/892 },
+      front:Z.jacketF, back:Z.jacketB, aspect:1100/892, sizes:TALLAS },
     { idx:'02', cat:'دنيم', name:'جينز مستقيم', price:'1,850', cur:'ج.م',
       desc:'دنيم أسود مغسول، قَصّة مستقيمة من الوسط لحد الكعب، والنجمة الكروم على الفخذ.',
       fab:'دنيم قطن ١٠٠٪، ١٣.٥ أونصة', fit:'مستقيم، عالي عند الوسط', care:'غسيل مقلوب، بارد، تنشيف بالتعليق',
-      front:Z.jeansF, back:Z.jeansB, aspect:758/1400 },
+      front:Z.jeansF, back:Z.jeansB, aspect:758/1400, sizes:TALLAS_JEANS },
     { idx:'03', cat:'تيشيرتات', name:'تيشيرت نجمة', price:'650', cur:'ج.م',
       desc:'قطن مغسول تقيل، قَصّة واسعة، نجمة كروم صغيرة على الصدر، ونجمة كبيرة على الضهر.',
       fab:'قطن ١٠٠٪، ٢٦٠ جرام', fit:'واسعة، كتف مسدول', care:'غسيل بارد مقلوب، تنشيف بالتعليق',
-      front:Z.teeF, back:Z.teeB, aspect:1100/921 }
+      front:Z.teeF, back:Z.teeB, aspect:1100/921, sizes:TALLAS }
   ];
-  var TALLAS = ['XS','S','M','L','XL'];
 
   /* إطار الصورة: نسبة إحداثيات الإطار الذهبي في الصورة نفسها */
   var FOTO = {
     d: { src:Z.bgd, w:2400, h:1340, x0:0.3396, x1:0.6628, yt:0.2572, yb:0.8740 },
     m: { src:Z.bgm, w:670,  h:1200, x0:0.1904, x1:0.7992, yt:0.3452, yb:0.7812 }
   };
+
+  /* توقيتات اللفة، مأخوذة من كود الموقع الأصلي: حساسية .0085 راديان/بكسل،
+     سرعة قصوى 9 راديان/ثانية، نابض حرج 576/48 أثناء السحب، وتباطؤ 7 راديان/ث² بعد السحب */
+  var ROT_SENS = 0.0085, ROT_VMAX = 9, ROT_K = 576, ROT_C = 48, ROT_FRENO = 7;
 
   var $ = function (s) { return document.querySelector(s); };
   var clamp = function (v,a,b) { return v<a?a:v>b?b:v; };
@@ -117,6 +124,9 @@
       this.pos[k+1] = this.old[k+1] = y;
       this.pos[k+2] = this.old[k+2] = 0;
     }
+    var n = this.n;
+    if (!this.base || this.base.length !== n * 3) this.base = new Float32Array(n * 3);
+    for (k = 0; k < n * 3; k++) this.base[k] = this.pos[k];
     this.rest = new Float32Array(this.const.length);
     for (i = 0; i < this.const.length; i++) {
       var c = this.const[i];
@@ -168,6 +178,20 @@
         this.pos[ib] -= dx*corr; this.pos[ib+1] -= dy*corr; this.pos[ib+2] -= dz*corr;
       }
     }
+    /* سحب خفيف ناحية وضع التعليق، عشان القماش ميسيحش على المدى الطويل */
+    var base = this.base;
+    if (base) {
+      var nn = nx * ny, z, kk, px, py, pz;
+      for (z = 0; z < nn; z++) {
+        if (this.pin[z]) continue;
+        kk = z * 3;
+        px = (base[kk] - this.pos[kk]) * 0.012;
+        py = (base[kk+1] - this.pos[kk+1]) * 0.012;
+        pz = (base[kk+2] - this.pos[kk+2]) * 0.012;
+        this.pos[kk] += px; this.pos[kk+1] += py; this.pos[kk+2] += pz;
+        this.old[kk] += px; this.old[kk+1] += py; this.old[kk+2] += pz;
+      }
+    }
   };
 
   /* ---------- رسم القماش بـ WebGL ---------- */
@@ -210,7 +234,7 @@
 
   /* ---------- حالة ---------- */
   var estado = {
-    i: 0, talla: 'M', rot: 0, rotV: 0, rotObj: 0, tilt: 0, tiltV: 0,
+    i: 0, talla: null, rot: 0, rotV: 0, rotZ: 0, settle: null, samples: [], simN: 0, rot0: 0, tilt: 0, tiltV: 0,
     arrastrando: false, lastX: 0, lastY: 0, alpha: 1, targetAlpha: 1, mover: false, calma: 0,
     cloth: null, texF: null, texB: null, listo: false, saco: [], ultimo: 0, wind: 1
   };
@@ -263,8 +287,11 @@
       }
       estado.listo = true;
       estado.cloth.impulse(primera ? 0 : 1.6, primera ? 0 : -0.4, layout.clothH * (primera ? 0.02 : 0.05));
-      estado.rot = primera ? 0 : (estado.rot > 0 ? 0.5 : -0.5);
-      estado.rotV = primera ? 0 : (estado.rot > 0 ? 1.4 : -1.4);
+      estado.rot = primera ? 0 : (estado.rot > 0 ? 0.35 : -0.35);
+      estado.rotV = 0;
+      estado.settle = primera ? null : { tipo: 'tween', t: 0, dur: 0.5, from: estado.rot,
+        to: Math.round(estado.rot / Math.PI) * Math.PI + (estado.rot > 0 ? Math.PI : -Math.PI) };
+      construirTallas();
       pintarFicha(i);
     });
   }
@@ -369,16 +396,39 @@
     var dt = Math.min(0.05, estado.ultimo ? t - estado.ultimo : 0.016);
     estado.ultimo = t;
     if (estado.cloth && estado.listo) {
-      if (!reduce && estado.mover) estado.cloth.step(t, estado.wind);
+      if (!reduce) {
+        estado.simN++;
+        if (estado.arrastrando || estado.settle || (estado.simN & 1) === 0) {
+          estado.cloth.step(t, estado.arrastrando ? estado.wind : estado.wind * 0.42);
+        }
+      }
       if (!estado.arrastrando) {
-        var obj = Math.round(estado.rot / Math.PI) * Math.PI;
-        estado.rotV += (obj - estado.rot) * 7.5 * dt;
-        estado.rotV *= 0.90;
-        estado.rot += estado.rotV * dt;
+        var S = estado.settle;
+        if (S) {
+          S.t += dt;
+          if (S.tipo === 'tween') {
+            var pp = Math.min(S.t / S.dur, 1), ee = 1 - Math.pow(1 - pp, 3);
+            estado.rot = S.from + (S.to - S.from) * ee;
+            estado.rotV = 0;
+            if (pp >= 1) estado.settle = null;
+          } else {
+            var wS = Math.abs(S.v) / S.a;
+            if (S.t >= wS) { estado.rot = S.target; estado.rotV = 0; estado.settle = null; }
+            else {
+              estado.rot = S.from + S.v * S.t - 0.5 * S.dir * S.a * S.t * S.t;
+              estado.rotV = S.v - S.dir * S.a * S.t;
+            }
+          }
+        } else {
+          estado.rotV = 0;
+        }
         estado.tiltV += (0 - estado.tilt) * 6 * dt;
         estado.tiltV *= 0.88;
         estado.tilt += estado.tiltV * dt;
       } else {
+        /* متابعة الصباع: نابض حرج الزنبرك، اللفة تلحق الحركة من أول بكسل */
+        estado.rotV = clamp(estado.rotV + (ROT_K * (estado.rotZ - estado.rot) - ROT_C * estado.rotV) * dt, -ROT_VMAX, ROT_VMAX);
+        estado.rot += estado.rotV * dt;
         estado.tilt += estado.tiltV * dt;
         estado.tilt = clamp(estado.tilt, -0.3, 0.3);
         estado.tiltV *= 0.8;
@@ -390,10 +440,20 @@
   }
 
   /* ---------- واجهة ---------- */
-  function construirTallas() {
+  function tallasDe(i) { return (PRODUCTOS[i] && PRODUCTOS[i].sizes) || TALLAS; }
+  function marcarAviso(on) {
+    var a = $('#sizeAviso');
+    if (a) a.hidden = !on;
     var row = $('#sizeRow');
+    if (!row) return;
+    row.classList.remove('falta');
+    if (on) { void row.offsetWidth; row.classList.add('falta'); }
+  }
+  function construirTallas() {
+    var row = $('#sizeRow'), lista = tallasDe(estado.i);
+    if (estado.talla && lista.indexOf(estado.talla) < 0) estado.talla = null;
     row.innerHTML = '';
-    TALLAS.forEach(function (t) {
+    lista.forEach(function (t) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'tag' + (t === estado.talla ? ' on' : '');
       b.textContent = t; b.setAttribute('role', 'radio');
@@ -404,6 +464,7 @@
           var on = c.textContent === t;
           c.classList.toggle('on', on); c.setAttribute('aria-checked', on ? 'true' : 'false');
         });
+        marcarAviso(false);
       };
       row.appendChild(b);
     });
@@ -434,20 +495,83 @@
   function abrirBolsa(on) {
     $('#bagPanel').classList.toggle('on', on);
     $('#bagPanel').setAttribute('aria-hidden', on ? 'false' : 'true');
-    $('#velo').hidden = false;
-    $('#velo').classList.toggle('on', on);
-    setTimeout(function () { if (!on) $('#velo').hidden = true; }, 450);
+    if (!on) abrirCheckout(false);
+    velo(on || $('#menu').classList.contains('on'));
   }
   function abrirMenu(on) {
     $('#menu').classList.toggle('on', on);
     $('#menu').setAttribute('aria-hidden', on ? 'false' : 'true');
     $('#menuBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+    velo(on || $('#bagPanel').classList.contains('on'));
+  }
+  function velo(on) {
+    var v = $('#velo');
+    v.hidden = false;
+    v.classList.toggle('on', !!on);
+    setTimeout(function () { if (!on && !$('#bagPanel').classList.contains('on') && !$('#menu').classList.contains('on')) v.hidden = true; }, 450);
+  }
+  function pintarMenu() {
+    var box = $('#menuPiezas');
+    if (!box) return;
+    box.innerHTML = '';
+    PRODUCTOS.forEach(function (p, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pieza';
+      b.innerHTML = '<img alt="" src="' + p.front + '">' +
+        '<span><span class="pieza-cat">' + p.idx + ' · ' + p.cat + '</span>' +
+        '<span class="pieza-nom">' + p.name + '</span></span>' +
+        '<span class="pieza-pr">' + p.price + ' ' + p.cur + '</span>';
+      b.onclick = function () { abrirMenu(false); irA(i); };
+      box.appendChild(b);
+    });
   }
   function abrirGuia(on) { $('#guia').classList.toggle('on', on); $('#guia').setAttribute('aria-hidden', on ? 'false' : 'true'); }
+
+  function slugDe(i) { return SLUG[i] || SLUG[0]; }
+  function leerUrl() {
+    var m = /[?&]piece=([a-z]+)/.exec(location.search);
+    if (!m) return 0;
+    var k = SLUG.indexOf(m[1]);
+    return k < 0 ? 0 : k;
+  }
+  function ponerUrl(i, push) {
+    var u = location.pathname + '?piece=' + slugDe(i);
+    try { if (push) history.pushState({ i: i }, '', u); else history.replaceState({ i: i }, '', u); } catch (e) {}
+  }
+  function girar(to, dur) {
+    estado.settle = { tipo: 'tween', t: 0, dur: dur || 0.42, from: estado.rot, to: to };
+    estado.rotV = 0;
+  }
+  function irA(i) {
+    if (i === estado.i) return;
+    estado.targetAlpha = 0;
+    setTimeout(function () { ponerProducto(i, false); estado.targetAlpha = 1; }, 190);
+    ponerUrl(i, true);
+  }
+
+  function costeEnvio() {
+    var r = document.querySelector('input[name="envio"]:checked');
+    return r && r.value === 'express' ? 120 : 0;
+  }
+  function totalBolsa() {
+    var t = 0;
+    bolsa.forEach(function (it) { t += it.precio * it.qty; });
+    return t;
+  }
+  function pintarTotales() {
+    var el = $('#coTotal');
+    if (el) el.textContent = (totalBolsa() + costeEnvio()).toLocaleString('en-US') + ' ج.م';
+  }
+  function abrirCheckout(on) {
+    $('#bagPanel').classList.toggle('co-on', on);
+    $('#bagTitle').textContent = on ? 'الطلب' : 'حقيبتك';
+    if (on) { $('#coHecho').hidden = true; $('#coForm').hidden = false; pintarTotales(); }
+  }
 
   function conectar() {
     $('#sizeRow').addEventListener('click', function (e) { if (e.target.tagName === 'BUTTON') e.stopPropagation(); });
     $('#addBtn').onclick = function () {
+      if (!estado.talla) { marcarAviso(true); return; }
       var p = PRODUCTOS[estado.i];
       var ya = bolsa.filter(function (x) { return x.nombre === p.name && x.talla === estado.talla; })[0];
       if (ya) ya.qty++;
@@ -461,30 +585,54 @@
     };
     $('#bagBtn').onclick = function () { abrirBolsa(true); };
     $('#bagClose').onclick = function () { abrirBolsa(false); };
-    $('#velo').onclick = function () { abrirBolsa(false); };
-    $('#checkoutBtn').onclick = function () { $('#bpNota').hidden = false; };
+    $('#velo').onclick = function () { abrirBolsa(false); abrirMenu(false); };
+    $('#checkoutBtn').onclick = function () { abrirCheckout(true); };
+    $('#coBack').onclick = function () { abrirCheckout(false); };
+    [].forEach.call(document.querySelectorAll('input[name="envio"]'), function (r) {
+      r.onchange = function () {
+        [].forEach.call(document.querySelectorAll('.co-ship label'), function (l) { l.classList.remove('on'); });
+        var lab = r.closest('label'); if (lab) lab.classList.add('on');
+        pintarTotales();
+      };
+    });
+    var primera = document.querySelector('.co-ship label'); if (primera) primera.classList.add('on');
+    $('#coForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var campos = this.querySelectorAll('input[required], select[required]'), falta = false;
+      [].forEach.call(campos, function (f) {
+        if (!f.value.trim()) { falta = true; f.classList.add('falta'); } else f.classList.remove('falta');
+      });
+      if (falta) { $('#coErr').hidden = false; return; }
+      $('#coErr').hidden = true;
+      this.hidden = true;
+      $('#coHecho').hidden = false;
+    });
+    $('#coReset').onclick = function () {
+      $('#coForm').reset();
+      [].forEach.call(document.querySelectorAll('.co-ship label'), function (l) { l.classList.remove('on'); });
+      var p2 = document.querySelector('.co-ship label'); if (p2) p2.classList.add('on');
+      abrirCheckout(false);
+      bolsa = []; pintarBolsa();
+    };
     $('#menuBtn').onclick = function () { abrirMenu(true); };
     $('#menuClose').onclick = function () { abrirMenu(false); };
-    [].forEach.call(document.querySelectorAll('.menu-links a'), function (a) {
+    [].forEach.call(document.querySelectorAll('#menu a[href^="#"]'), function (a) {
       a.onclick = function () { abrirMenu(false); };
     });
+    $('#menuGuia').onclick = function () { abrirMenu(false); abrirGuia(true); };
+    $('#pieGuia').onclick = function (e) { e.preventDefault(); abrirGuia(true); };
     $('#guiaBtn').onclick = function () { abrirGuia(true); };
     $('#guiaClose').onclick = function () { abrirGuia(false); };
     $('#guia').onclick = function (e) { if (e.target.id === 'guia') abrirGuia(false); };
     [].forEach.call(document.querySelectorAll('.cat'), function (b) {
-      b.onclick = function () {
-        var i = +b.dataset.i;
-        if (i === estado.i) return;
-        estado.targetAlpha = 0;
-        setTimeout(function () { ponerProducto(i, false); estado.targetAlpha = 1; }, 190);
-      };
+      b.onclick = function () { irA(+b.dataset.i); };
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { abrirBolsa(false); abrirMenu(false); abrirGuia(false); }
-      if (e.key === 'ArrowRight') { estado.rotV += 0.9; }
-      if (e.key === 'ArrowLeft') { estado.rotV -= 0.9; }
-      if (e.key === 'ArrowDown') { var n = (estado.i + 1) % PRODUCTOS.length; estado.targetAlpha = 0; setTimeout(function () { ponerProducto(n, false); estado.targetAlpha = 1; }, 190); }
-      if (e.key === 'ArrowUp') { var m = (estado.i + PRODUCTOS.length - 1) % PRODUCTOS.length; estado.targetAlpha = 0; setTimeout(function () { ponerProducto(m, false); estado.targetAlpha = 1; }, 190); }
+      if (e.key === 'ArrowRight') { girar(estado.rot + Math.PI); }
+      if (e.key === 'ArrowLeft') { girar(estado.rot - Math.PI); }
+      if (e.key === 'ArrowDown') { irA((estado.i + 1) % PRODUCTOS.length); }
+      if (e.key === 'ArrowUp') { irA((estado.i + PRODUCTOS.length - 1) % PRODUCTOS.length); }
     });
   }
 
@@ -492,6 +640,9 @@
     var cv = $('#stage'), movido = 0;
     cv.addEventListener('pointerdown', function (e) {
       estado.arrastrando = true; estado.lastX = e.clientX; estado.lastY = e.clientY; movido = 0;
+      estado.rot0 = estado.rot; estado.rotZ = estado.rot; estado.rotV = 0; estado.settle = null;
+      estado.samples = [[performance.now(), estado.rotZ]];
+      var pi = $('#pista'); if (pi) pi.style.opacity = 0;
       estado.mover = true; clearTimeout(estado.calma);
       cv.classList.add('arrastra');
       try { cv.setPointerCapture(e.pointerId); } catch (err) {}
@@ -501,20 +652,40 @@
       var dx = e.clientX - estado.lastX, dy = e.clientY - estado.lastY;
       estado.lastX = e.clientX; estado.lastY = e.clientY;
       movido += Math.abs(dx) + Math.abs(dy);
-      estado.rot += dx * 0.0105;
-      estado.rotV = clamp(dx * 0.075, -3.4, 3.4);
+      estado.rotZ += dx * ROT_SENS;
+      var ahora = performance.now();
+      estado.samples.push([ahora, estado.rotZ]);
+      while (estado.samples.length > 2 && ahora - estado.samples[0][0] > 100) estado.samples.shift();
       estado.tiltV = clamp(estado.tiltV + dy * 0.0011, -1.2, 1.2);
       if (estado.cloth) estado.cloth.impulse(-dx * 0.30, dy * 0.10, 1);
     });
     function soltar() {
       if (!estado.arrastrando) return;
       estado.arrastrando = false; cv.classList.remove('arrastra');
+      /* بعد السحب: لو الحركة خفيفة القطعة تقف مكانها، ولو فيه رمية بتكمل
+         بتباطؤ ثابت لحد أقرب نص لفة في اتجاه الرمية (نفس حساب المصدر) */
+      var ahora = performance.now(), sa = estado.samples, vel = 0;
+      if (sa.length >= 2 && ahora - sa[sa.length - 1][0] <= 60) {
+        var a0 = sa[0], a1 = sa[sa.length - 1];
+        if (a1[0] > a0[0]) vel = (a1[1] - a0[1]) / ((a1[0] - a0[0]) / 1000);
+      }
+      if (movido < 8) {
+        estado.settle = null; estado.rotV = 0;
+      } else if (Math.abs(vel) < 0.3 && Math.abs(estado.rotV) < 1.5) {
+        /* سحب هادي: تثبيت سريع على أقرب نص لفة، مش رجوع للوش */
+        girar(Math.round(estado.rot / Math.PI) * Math.PI, 0.24);
+      } else {
+        var v = clamp(vel, -ROT_VMAX, ROT_VMAX), dir = v < 0 ? -1 : 1;
+        var dist = v * v / (2 * ROT_FRENO);
+        var M = Math.round((estado.rot + dist * dir) / Math.PI) * Math.PI;
+        if ((M - estado.rot) * dir < 0.05) M += dir * Math.PI;
+        var kk = Math.abs(M - estado.rot);
+        var ac = v * v / (2 * kk);
+        if (ac < 0.8 || ac > 20) ac = ROT_FRENO;
+        estado.settle = { tipo: 'frenada', t: 0, v: v, dir: dir, from: estado.rot, a: ac, target: M };
+        estado.rotV = v;
+      }
       if (movido < 8 && estado.cloth) estado.cloth.impulse(0.8, -0.2, layout.clothH * 0.02);
-      clearTimeout(estado.calma);
-      estado.calma = setTimeout(function () {
-        estado.mover = false;
-        if (estado.cloth) { estado.cloth.setSize(layout.clothH); prepararMalla(estado.cloth); }
-      }, 900);
     }
     cv.addEventListener('pointerup', soltar);
     cv.addEventListener('pointercancel', soltar);
@@ -543,13 +714,21 @@
 
   function init() {
     medir(); escalarLienzo(); crearAlambre();
-    construirTallas(); pintarBolsa(); conectar(); arrastre();
+    construirTallas(); pintarBolsa(); pintarMenu(); conectar(); arrastre();
     addEventListener('resize', alRedimensionar);
     addEventListener('load', ajustarPista);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { ajustarPista(); });
     addEventListener('orientationchange', alRedimensionar);
     estado.alpha = 0; estado.targetAlpha = 1;
-    ponerProducto(0, true);
+    var ini = leerUrl();
+    ponerProducto(ini, true);
+    ponerUrl(ini, false);
+    addEventListener('popstate', function () {
+      var k = leerUrl();
+      if (k === estado.i) return;
+      estado.targetAlpha = 0;
+      setTimeout(function () { ponerProducto(k, false); estado.targetAlpha = 1; }, 190);
+    });
     requestAnimationFrame(frame);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
