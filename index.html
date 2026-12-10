@@ -40,6 +40,7 @@
     <div class="tallas" role="radiogroup" aria-label="المقاس">
       <div class="tallas-t"><span>المقاس</span><button type="button" id="guiaBtn">دليل المقاسات</button></div>
       <div class="tallas-fila" id="sizeRow"></div>
+      <p class="aviso" id="sizeAviso" role="status" hidden>اختار مقاسك الأول، وبعدين ضيف القطعة.</p>
     </div>
     <button class="agregar" id="addBtn">
       <svg class="percha" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a2 2 0 0 1 2 2c0 1.1-.9 1.6-1.6 2.1L4 13.2v1.3h16v-1.3l-4.4-2.7"/></svg>
@@ -73,12 +74,12 @@
 </main>
 
 <footer class="pie">
-  <a href="#shipping">الشحن</a><a href="#returns">الاسترجاع</a><a href="#privacy">الخصوصية</a><a href="#terms">الشروط</a>
+  <a href="#shipping">الشحن</a><a href="#returns">الاسترجاع</a><a href="#guia" id="pieGuia">دليل المقاسات</a><a href="#privacy">الخصوصية</a><a href="#terms">الشروط</a>
 </footer>
 
 <aside class="bolsa-panel" id="bagPanel" aria-label="حقيبتك" aria-hidden="true">
   <div class="bp-head">
-    <h2>حقيبتك</h2>
+    <h2 id="bagTitle">حقيبتك</h2>
     <button id="bagClose" aria-label="اقفل الحقيبة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="bp-list" id="bagList"><p class="bp-vacia">الحقيبة فاضية لسه. اختار مقاسك وأضف القطعة.</p></div>
@@ -86,7 +87,42 @@
     <div class="bp-row"><span>المجموع</span><strong id="bagTotal">0 ج.م</strong></div>
     <div class="bp-row bp-sub"><span>التوصيل</span><span>مجاني</span></div>
     <button class="bp-check" id="checkoutBtn">إتمام الشراء <span aria-hidden="true">←</span></button>
-    <p class="bp-nota" id="bpNota" hidden>دي نسخة عرض للتصميم، الدفع مش مفعّل.</p>
+  </div>
+
+  <div class="co" id="coBox">
+    <button class="co-back" id="coBack" type="button"><span aria-hidden="true">→</span> رجوع للحقيبة</button>
+    <form id="coForm" novalidate>
+      <label>البريد الإلكتروني<input type="email" name="email" required autocomplete="email"></label>
+      <label>الاسم بالكامل<input type="text" name="nombre" required autocomplete="name"></label>
+      <label>الشارع والعنوان<input type="text" name="calle" required autocomplete="street-address"></label>
+      <div class="co-fila">
+        <label>المدينة<input type="text" name="ciudad" required autocomplete="address-level2"></label>
+        <label>الرمز البريدي<input type="text" name="cp" required autocomplete="postal-code"></label>
+      </div>
+      <label>الدولة
+        <select name="pais" required>
+          <option value="EG">مصر</option>
+          <option value="SA">السعودية</option>
+          <option value="AE">الإمارات</option>
+          <option value="KW">الكويت</option>
+          <option value="QA">قطر</option>
+          <option value="JO">الأردن</option>
+        </select>
+      </label>
+      <div class="co-ship">
+        <label><input type="radio" name="envio" value="std" checked><span>توصيل قياسي</span><span>3–5 أيام · مجاني</span></label>
+        <label><input type="radio" name="envio" value="express"><span>توصيل سريع</span><span>1–2 يوم · 120 ج.م</span></label>
+      </div>
+      <div class="co-tot"><span>الإجمالي</span><strong id="coTotal">0 ج.م</strong></div>
+      <p class="co-err" id="coErr" hidden>كمّل الحقول الفاضية الأول.</p>
+      <button class="bp-check" type="submit">تأكيد الطلب</button>
+      <p class="co-nota">دي نسخة عرض للتصميم: مفيش دفع ومفيش طلب بيتبعت. البيانات اللي بتكتبها بتفضل في المتصفح بس.</p>
+    </form>
+    <div class="co-hecho" id="coHecho" hidden>
+      <p class="co-hecho-t">تم تسجيل الطلب التجريبي.</p>
+      <p class="co-nota">دي نسخة عرض للتصميم — مفيش دفع اتحصّل، ومفيش طلب اتبعت لأي حد، والبيانات مش محفوظة عندنا. لو الموقع ده بيبيع بجد، هنا مكان الدفع.</p>
+      <button class="bp-check" id="coReset" type="button">ابدأ من الأول</button>
+    </div>
   </div>
 </aside>
 <div class="velo" id="velo" hidden></div>
@@ -96,11 +132,18 @@
     <span class="menu-marca">ظِلّ</span>
     <button id="menuClose" aria-label="اقفل القائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
-  <nav class="menu-links">
-    <a href="#top" data-i="1">المجموعة</a>
-    <a href="#atelier" data-i="2">الأتيليه</a>
-    <a href="#lookbook" data-i="3">اللوك بوك</a>
-    <a href="#contact" data-i="4">تواصل</a>
+  <section class="menu-piezas">
+    <h2 class="menu-h">القطع</h2>
+    <div id="menuPiezas"></div>
+  </section>
+  <section class="menu-casa">
+    <h2 class="menu-h">البيت</h2>
+    <a href="#atelier">الأتيليه</a>
+    <a href="#contact">تواصل</a>
+  </section>
+  <p class="menu-manifiesto">تلات قطع في أسود مغسول. كل واحدة معلّقة هنا في الغرفة، تقدر تلفها قبل ما تختار.</p>
+  <nav class="menu-menudo" aria-label="معلومات">
+    <a href="#shipping">الشحن</a><a href="#returns">الاسترجاع</a><button type="button" id="menuGuia">دليل المقاسات</button><a href="#privacy">الخصوصية</a><a href="#terms">الشروط</a>
   </nav>
   <p class="menu-pie">القاهرة · الإسكندرية — شغل بإيد مصرية</p>
 </div>
@@ -108,6 +151,7 @@
 <div class="guia" id="guia" aria-hidden="true">
   <div class="guia-caja" role="dialog" aria-label="دليل المقاسات">
     <div class="bp-head"><h2>دليل المقاسات</h2><button id="guiaClose" aria-label="اقفل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <h3>الجاكيت والتيشيرت</h3>
     <table>
       <thead><tr><th>المقاس</th><th>الصدر (سم)</th><th>الطول (سم)</th></tr></thead>
       <tbody>
@@ -118,12 +162,23 @@
         <tr><td>XL</td><td>120</td><td>72</td></tr>
       </tbody>
     </table>
+    <h3>الجينز — مقاس الخصر</h3>
+    <table>
+      <thead><tr><th>المقاس</th><th>الوسط (سم)</th><th>الطول (سم)</th></tr></thead>
+      <tbody>
+        <tr><td>28</td><td>71</td><td>102</td></tr>
+        <tr><td>30</td><td>76</td><td>104</td></tr>
+        <tr><td>32</td><td>81</td><td>106</td></tr>
+        <tr><td>34</td><td>86</td><td>107</td></tr>
+        <tr><td>36</td><td>91</td><td>108</td></tr>
+      </tbody>
+    </table>
     <p>القطعة واسعة شوية، لو بتحب القَصّة الضيقة خد مقاس تحت.</p>
   </div>
 </div>
 
 <script src="imagenes-1.js"></script>
 <script src="imagenes-2.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
