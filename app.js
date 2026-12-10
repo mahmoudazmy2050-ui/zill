@@ -672,8 +672,11 @@
       if (movido < 8) {
         estado.settle = null; estado.rotV = 0;
       } else if (Math.abs(vel) < 0.3 && Math.abs(estado.rotV) < 1.5) {
-        /* سحب هادي: تثبيت سريع على أقرب نص لفة، مش رجوع للوش */
-        girar(Math.round(estado.rot / Math.PI) * Math.PI, 0.24);
+        /* سحب هادي: تثبيت سريع على أقرب نص لفة، ومش رجوع للوش لو السحب عدّى الحد */
+        var dirR = estado.rot >= 0 ? 1 : -1;
+        var Mc = Math.round(estado.rot / Math.PI) * Math.PI;
+        if (Math.abs(Mc) < 1e-6) Mc = dirR * Math.PI;
+        girar(Mc, 0.24);
       } else {
         var v = clamp(vel, -ROT_VMAX, ROT_VMAX), dir = v < 0 ? -1 : 1;
         var dist = v * v / (2 * ROT_FRENO);
