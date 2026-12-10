@@ -155,25 +155,34 @@ svg{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-l
 .bp-check:hover{background:var(--brass-hi);transform:translateY(-1px)}
 .bp-nota{margin:10px 0 0;font:400 11px/1.7 var(--sans);color:var(--brass-hi)}
 
-.menu{position:fixed;inset:0;z-index:10;background:radial-gradient(120% 100% at 50% 0%,#0a1a13,#040b08 70%);
-  display:flex;flex-direction:column;padding:max(18px,env(safe-area-inset-top)) clamp(20px,4vw,56px) 40px;
-  opacity:0;pointer-events:none;transition:opacity .5s}
-.menu.on{opacity:1;pointer-events:auto}
+.menu{position:fixed;z-index:10;top:0;bottom:0;left:0;width:min(460px,92vw);
+  background:linear-gradient(180deg,rgba(8,20,15,.99),rgba(5,13,10,.99));
+  border-right:1px solid var(--line);box-shadow:0 0 60px rgba(0,0,0,.6);
+  transform:translateX(-102%);transition:transform .6s var(--expo);pointer-events:none;
+  display:flex;flex-direction:column;gap:22px;overflow:auto;
+  padding:max(18px,env(safe-area-inset-top)) 24px max(22px,env(safe-area-inset-bottom))}
+.menu.on{transform:none;pointer-events:auto}
 .menu-top{display:flex;align-items:center;justify-content:space-between}
 .menu-marca{font:700 24px/1.4 var(--serif)}
 .menu-top button{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);
   border-radius:50%;color:var(--ivory);transition:transform .35s,border-color .3s}
 .menu-top button:hover{transform:rotate(90deg);border-color:var(--brass-hi)}
 .menu-top svg{width:14px;height:14px}
-.menu-links{display:grid;gap:2px;margin:auto 0;align-content:center}
-.menu-links a{font:400 clamp(34px,7vw,68px)/1.5 var(--serif);color:var(--ivory);
-  transform:translateY(18px);opacity:0;transition:transform .7s var(--expo),opacity .7s,color .4s}
-.menu.on .menu-links a{transform:none;opacity:1}
-.menu.on .menu-links a:nth-child(2){transition-delay:.06s}
-.menu.on .menu-links a:nth-child(3){transition-delay:.12s}
-.menu.on .menu-links a:nth-child(4){transition-delay:.18s}
-.menu-links a:hover{color:var(--brass-hi)}
-.menu-pie{margin:0;font:400 11.5px/1 var(--sans);color:var(--faint)}
+.menu-h{margin:0 0 10px;font:500 10.5px/1 var(--sans);letter-spacing:.16em;color:var(--faint)}
+.pieza{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center;width:100%;
+  padding:10px 0;border-bottom:1px solid rgba(234,208,154,.14);text-align:right}
+.pieza img{width:56px;height:68px;object-fit:contain;background:rgba(255,255,255,.03)}
+.pieza-cat{display:block;font:500 10px/1 var(--sans);letter-spacing:.1em;color:var(--faint)}
+.pieza-nom{display:block;margin-top:5px;font:400 19px/1.35 var(--serif);color:var(--ivory);transition:color .3s}
+.pieza-pr{font:500 12.5px/1 var(--sans);color:var(--brass-hi);font-variant-numeric:tabular-nums}
+.pieza:hover .pieza-nom{color:var(--brass-hi)}
+.menu-casa a{display:block;font:400 23px/1.7 var(--serif);color:var(--ivory);transition:color .3s}
+.menu-casa a:hover{color:var(--brass-hi)}
+.menu-manifiesto{margin:0;font:400 12px/1.95 var(--sans);color:var(--faint);max-width:36ch}
+.menu-menudo{display:flex;flex-wrap:wrap;gap:6px 16px}
+.menu-menudo a,.menu-menudo button{font:400 11.5px/1.9 var(--sans);color:var(--muted);transition:color .3s}
+.menu-menudo a:hover,.menu-menudo button:hover{color:var(--ivory)}
+.menu-pie{margin:auto 0 0;padding-top:10px;font:400 11.5px/1 var(--sans);color:var(--faint)}
 
 .guia{position:fixed;inset:0;z-index:11;display:grid;place-items:center;padding:20px;
   background:rgba(3,8,6,.72);opacity:0;pointer-events:none;transition:opacity .4s}
@@ -215,3 +224,33 @@ svg{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-l
 }
 
 .alambre{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:visible}
+
+.aviso{margin:10px 0 0;font:400 11.5px/1.7 var(--sans);color:var(--brass-hi)}
+.tallas-fila.falta{animation:falta .5s var(--expo)}
+@keyframes falta{0%,100%{transform:translateX(0)}20%{transform:translateX(5px)}40%{transform:translateX(-4px)}60%{transform:translateX(3px)}80%{transform:translateX(-2px)}}
+.guia-caja h3{margin:16px 0 8px;font:500 10.5px/1 var(--sans);letter-spacing:.14em;color:var(--faint)}
+.co{display:none;flex:1;overflow:auto;padding-top:4px}
+.bolsa-panel.co-on .bp-list,.bolsa-panel.co-on .bp-foot{display:none}
+.bolsa-panel.co-on .co{display:block}
+.co-back{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;font:400 11.5px/1 var(--sans);color:var(--muted)}
+.co-back:hover{color:var(--ivory)}
+.co label{display:block;margin:0 0 12px;font:400 11.5px/1.6 var(--sans);color:var(--muted)}
+.co input[type=email],.co input[type=text],.co select{display:block;width:100%;margin-top:6px;height:42px;padding:0 12px;
+  background:rgba(255,255,255,.045);border:1px solid var(--line);color:var(--ivory);font:400 13px/1 var(--sans);border-radius:1px}
+.co input:focus,.co select:focus{outline:none;border-color:var(--brass-hi)}
+.co input.falta,.co select.falta{border-color:#c9776a}
+.co-fila{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.co-ship{display:grid;gap:10px;margin:4px 0 0}
+.co-ship label{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin:0;padding:12px;
+  border:1px solid var(--line);cursor:pointer;color:var(--ivory);font-size:12px;transition:border-color .3s,background .3s}
+.co-ship label:hover{border-color:var(--brass)}
+.co-ship label.on{border-color:var(--brass);background:rgba(201,164,106,.10)}
+.co-ship input{width:14px;height:14px;margin:0;accent-color:var(--brass)}
+.co-ship span:last-child{color:var(--faint);font-size:11px}
+.co-tot{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 0;padding-top:14px;
+  border-top:1px solid var(--line);font:400 13px/1 var(--sans);color:var(--muted)}
+.co-tot strong{font:500 17px/1 var(--sans);color:var(--ivory);font-variant-numeric:tabular-nums}
+.co-err{margin:10px 0 0;font:400 11.5px/1.7 var(--sans);color:#e2a294}
+.co-nota{margin:12px 0 0;font:400 11px/1.85 var(--sans);color:var(--brass-hi)}
+.co-hecho .co-hecho-t{margin:8px 0 0;font:400 18px/1.5 var(--serif);color:var(--ivory)}
+.co-hecho .bp-check{margin-top:20px}
